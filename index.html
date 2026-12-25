@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#09090b">
+  <meta name="robots" content="index, follow, noai, noimageai">
+  <meta name="tdm-reservation" content="1">
+  <meta name="tdm-policy" content="./AI-TDM-POLICY.md">
+  <title>补剂指南 · Open Supplement Studio</title>
+  <meta name="description" content="纯浏览器离线运行的开源循证营养素配单工具：171 种营养素与化学形态、129 篇实测 DOI 文献、18 套循证方案、28 类处方药交互核查、6 大体质避雷与本地 MILP 最优求解。">
+  <link rel="stylesheet" href="./assets/oss_app.css">
+</head>
+<body>
+  <header class="oss-topbar" id="ossTopbar">
+    <div class="oss-brand">
+      <svg class="oss-logo-svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <rect x="2" y="2" width="20" height="20" rx="6" fill="var(--accent)" fill-opacity="0.14"/>
+        <circle cx="12" cy="12" r="5" fill="var(--accent)"/>
+      </svg>
+      <span class="oss-wordmark">Supplement Studio</span>
+    </div>
+
+    <nav class="oss-nav" role="tablist" aria-label="功能分区">
+      <button type="button" class="oss-tab active" data-tab="studio" role="tab" aria-selected="true">配方工作台</button>
+      <button type="button" class="oss-tab" data-tab="ladders" role="tab" aria-selected="false">成分与形态天梯</button>
+      <button type="button" class="oss-tab" data-tab="dois" role="tab" aria-selected="false">DOI 文献库</button>
+      <button type="button" class="oss-tab" data-tab="legal" role="tab" aria-selected="false">开源协议</button>
+    </nav>
+
+    <div class="oss-top-actions">
+      <button type="button" class="oss-btn oss-btn-ghost" id="btnFridgeGuide">冰箱指南</button>
+      <button type="button" class="oss-btn oss-btn-ghost" id="btnTheme" aria-label="切换明暗主题">浅色</button>
+    </div>
+  </header>
+
+  <main class="oss-main" id="ossMain">
+    <!-- Tab 1: 配方设计、MILP 求解与排班（大厂直出工作台，零花哨废话首屏） -->
+    <section id="pane-studio" class="oss-pane active">
+      <div class="oss-intro-head">
+        <div>
+          <h1 class="oss-page-title">循证营养素配单与交互核查</h1>
+          <p class="oss-page-desc">对照元素有效剂量、化学形态吸收率与 129 篇同行评议 DOI 文献，在浏览器本地完成配单优化与分时排班。</p>
+        </div>
+        <div class="oss-intro-actions">
+          <button type="button" class="oss-btn oss-btn-primary" id="btnJumpSolve">查看当前方案结果</button>
+        </div>
+      </div>
+
+      <div class="oss-section">
+        <div class="oss-sec-head">
+          <h2>循证预设方案</h2>
+          <div class="oss-seg" id="presetCats" role="group" aria-label="方案分类"></div>
+        </div>
+        <div class="oss-preset-grid" id="presetGrid"></div>
+      </div>
+
+      <div class="oss-grid-2">
+        <div class="oss-panel">
+          <div class="oss-sec-head">
+            <h2>自定义目标成分与化学形态</h2>
+            <span class="oss-meta-text" id="nutCountMeta">171 种标准营养素</span>
+          </div>
+          <input id="nutSearch" type="search" class="oss-input" placeholder="搜成分、英文名或化学形态（如 P5P、苯磷硫胺、甘氨酸镁、Ca-AKG、肌酸…）" autocomplete="off">
+          <div class="oss-seg" id="nutCats" role="group" aria-label="成分分类"></div>
+          <div class="oss-nut-picker" id="nutPicker"></div>
+          <div class="oss-targets" id="targetList"></div>
+        </div>
+
+        <div class="oss-col-stack">
+          <div class="oss-panel">
+            <div class="oss-sec-head">
+              <h2>体质避雷与处方药交互</h2>
+              <span class="oss-meta-text">纯本地计算，不上传</span>
+            </div>
+            <p class="oss-muted">勾选个人风险项（求解时自动拦截高危形态或提示注意事项）</p>
+            <div class="oss-pill-group" id="riskChips"></div>
+            <p class="oss-muted" style="margin-top:8px">搜索并勾选在吃处方药（覆盖 28 类药物代谢与体检检验干扰）</p>
+            <input id="drugSearch" type="search" class="oss-input" placeholder="搜药名或类别（华法林、左甲状腺素、舍曲林、他汀、二甲双胍…）" autocomplete="off">
+            <div class="oss-pill-group" id="drugChips"></div>
+            <div id="safetyAlerts" class="oss-alert-list"></div>
+          </div>
+
+          <div class="oss-panel">
+            <div class="oss-sec-head">
+              <h2>求解参数与本地产品池</h2>
+              <span class="oss-meta-text" id="catalogBadge">开源演示基准池（57 款）</span>
+            </div>
+            <div class="oss-opts-grid">
+              <label class="oss-opt">
+                <span>吸收口径</span>
+                <select id="optBioMode" class="oss-select">
+                  <option value="bioequiv">生物利用度等效（推荐）</option>
+                  <option value="label">按瓶身标称剂量</option>
+                </select>
+              </label>
+              <label class="oss-opt">
+                <span>B 族搭配策略</span>
+                <select id="optBStrategy" class="oss-select">
+                  <option value="auto">自动对比合吃与拆吃</option>
+                  <option value="combo">优先复合 B 族</option>
+                  <option value="split">拆开单买</option>
+                </select>
+              </label>
+              <label class="oss-opt">
+                <span>开盖保存条件</span>
+                <select id="optStorage" class="oss-select">
+                  <option value="auto_ambient">常规阴凉干燥</option>
+                  <option value="auto_fridge">油类与益生菌可冷藏</option>
+                </select>
+              </label>
+              <label class="oss-opt">
+                <span>服用人数（不设上限）</span>
+                <div class="oss-stepper">
+                  <button type="button" class="oss-step-btn" id="btnPplMinus" aria-label="减少人数">−</button>
+                  <input id="optPeople" type="number" min="1" step="1" value="1" class="oss-num-input">
+                  <button type="button" class="oss-step-btn" id="btnPplPlus" aria-label="增加人数">+</button>
+                </div>
+              </label>
+            </div>
+            <div class="oss-checks">
+              <label><input type="checkbox" id="optNoCaution" checked> 排除慎选形态（氧化镁、无潮红烟酸、高剂量合成维 E 等）</label>
+              <label><input type="checkbox" id="optNoPip" checked> 排除黑胡椒碱（防 CYP3A4 处方药代谢干扰）</label>
+            </div>
+            <div class="oss-actions-row">
+              <button type="button" class="oss-btn oss-btn-primary" id="btnSolve">重新求解最优组合</button>
+              <button type="button" class="oss-btn" id="btnShareUrl">复制脱敏链接</button>
+              <button type="button" class="oss-btn" id="btnImportJson">导入自定义 JSON</button>
+              <button type="button" class="oss-btn oss-btn-ghost" id="btnDownloadTemplate">下载模板</button>
+              <input type="file" id="fileImportJson" accept=".json,application/json" hidden>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="oss-panel" id="resultCard">
+        <div class="oss-focus-bar" id="ossFocusBar">
+          <button type="button" class="oss-btn" id="btnBackToEdit">← 返回修改成分与参数</button>
+          <div class="oss-focus-meta">
+            <strong>定制营养方案结果</strong>
+            <span class="oss-meta-text" id="resultFocusMeta">点击左侧方案或求解按钮后自动居中呈现</span>
+          </div>
+          <button type="button" class="oss-btn oss-btn-ghost" id="btnToggleFocus">居中展开查看</button>
+        </div>
+        <div class="oss-sec-head">
+          <h2>最优配单、跨配体算账与分时排班</h2>
+          <div class="oss-actions-row">
+            <select id="optScheduleProfile" class="oss-select oss-select-inline" aria-label="作息画像">
+              <option value="regular_office">常规三餐作息</option>
+              <option value="if_16_8">16:8 轻断食（跳早餐）</option>
+              <option value="night_owl">晚睡晚起作息</option>
+            </select>
+            <button type="button" class="oss-btn" id="btnExportPng">导出排班图卡 PNG</button>
+            <button type="button" class="oss-btn oss-btn-ghost" id="btnPrint">打印分包单</button>
+          </div>
+        </div>
+        <div id="solveOutput"><p class="oss-muted">正在加载本地成分库并初始化求解引擎…</p></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: 171 成分百科 & 24 组形态天梯 -->
+    <section id="pane-ladders" class="oss-pane">
+      <div class="oss-panel">
+        <div class="oss-sec-head">
+          <h2>化学形态生物利用度天梯</h2>
+          <span class="oss-meta-text">24 组核心营养素形态吸收与耐受对比</span>
+        </div>
+        <input id="ladderSearch" type="search" class="oss-input" placeholder="过滤形态天梯（如 镁、B1、B6、鱼油、姜黄素、铁、锌…）" autocomplete="off">
+        <div id="ladderList" class="oss-ladder-grid"></div>
+      </div>
+      <div class="oss-panel">
+        <div class="oss-sec-head">
+          <h2>全谱营养素参考百科</h2>
+          <span class="oss-meta-text">171 种标准成分与化学形态说明</span>
+        </div>
+        <input id="wikiSearch" type="search" class="oss-input" placeholder="检索全部 171 种成分名称、英文或别名…" autocomplete="off">
+        <div id="wikiList" class="oss-wiki-grid"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: 129 篇实测 DOI 文献库 -->
+    <section id="pane-dois" class="oss-pane">
+      <div class="oss-panel">
+        <div class="oss-sec-head">
+          <h2>同行评议 DOI 循证文献库</h2>
+          <span class="oss-meta-text" id="doiCountNote"></span>
+        </div>
+        <input id="doiSearch" type="search" class="oss-input" placeholder="按 DOI、作者、期刊、年份或中文关键词检索（如 NEJM、JAMA、EFSA、Vrolijk、甘氨酸镁…）" autocomplete="off">
+        <div id="doiList" class="oss-doi-list"></div>
+      </div>
+    </section>
+
+    <!-- Tab 4: 开源协议、AI TDM 声明与免责 -->
+    <section id="pane-legal" class="oss-pane">
+      <div class="oss-panel">
+        <h2>开源双协议、AI 训练限制与非医疗免责</h2>
+        <div class="oss-legal-grid">
+          <div class="oss-legal-box">
+            <h3>代码授权：GNU AGPL-3.0</h3>
+            <p>全部程序源码（前端工作台与 MILP 求解器封装 <code>assets/stack_solver.js</code>、<code>assets/oss_app.js</code>）采用 GNU Affero General Public License v3.0 授权。任何修改并对外提供网络服务的衍生系统须按 AGPL-3.0 公开全部衍生源码。</p>
+            <a class="oss-link" href="./LICENSE" target="_blank" rel="noopener">阅读完整 LICENSE</a>
+          </div>
+          <div class="oss-legal-box">
+            <h3>数据授权：CC BY-NC-SA 4.0</h3>
+            <p>129 篇中文循证摘要、18 套分级方案、24 组形态天梯、28 类药物交互库与 171 成分形态元数据（<code>assets/evidence_kb.js</code>、<code>data/nutrients_meta.json</code>）采用 CC BY-NC-SA 4.0 授权：可署名非商业共享，禁止未经授权的商业倒卖。</p>
+            <a class="oss-link" href="./DATA-LICENSE" target="_blank" rel="noopener">阅读完整 DATA-LICENSE</a>
+          </div>
+          <div class="oss-legal-box">
+            <h3>反闭源 AI 训练与欧盟 TDM 保留</h3>
+            <p>依据欧盟 DSM 指令第 4(3) 条与《欧盟 AI 法案》第 53 条保留文本数据挖掘权：通过 <code>robots.txt</code> 与 <code>.well-known/tdmrep.json</code> 拦截后台闭源大模型训练爬虫，同时明确放行普通用户主动发起的 AI 网页浏览与常规搜索引擎。</p>
+            <a class="oss-link" href="./AI-TDM-POLICY.md" target="_blank" rel="noopener">阅读 AI-TDM-POLICY.md</a> · <a class="oss-link" href="./robots.txt" target="_blank" rel="noopener">robots.txt</a>
+          </div>
+          <div class="oss-legal-box">
+            <h3>第三方开源致谢与医疗免责</h3>
+            <p>内置浏览器求解核心基于 MIT 开源的 <code>IanManske/YALPS v0.6.4</code>（详见 <a class="oss-link" href="./THIRD-PARTY-NOTICES.md" target="_blank" rel="noopener">THIRD-PARTY-NOTICES.md</a>）。</p>
+            <p>非医疗建议声明（Not Medical Advice）：本工具仅供营养素标签对比、化学形态科普与学术 DOI 检索，不构成医疗诊断、处方或疾病治疗建议；处方药合用、孕哺期及慢病群体请遵执业医师指导。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="oss-footer">
+    <span>Supplement Studio · 100% 本地计算 · 代码 AGPL-3.0 / 数据 CC BY-NC-SA 4.0 / 求解器 MIT (YALPS)</span>
+    <span>膳食营养素不能代替药物 · 文献原题仅供学术 DOI 检索核验</span>
+  </footer>
+
+  <!-- 通用弹窗：DOI 文献 / 形态天梯 / 冰箱保存指南 -->
+  <div id="ossModal" class="oss-modal" hidden role="dialog" aria-modal="true" aria-labelledby="ossModalTitle">
+    <div class="oss-modal-backdrop" data-close-modal="1"></div>
+    <div class="oss-modal-panel">
+      <div class="oss-modal-head">
+        <h3 id="ossModalTitle">详情</h3>
+        <button type="button" class="oss-icon-btn" data-close-modal="1" aria-label="关闭">×</button>
+      </div>
+      <div id="ossModalBody" class="oss-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 顶层纯白打印单宿主 -->
+  <div id="ossPrintHost" class="oss-print-host" aria-hidden="true"></div>
+  <div id="ossToast" class="oss-toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="./assets/yalps.min.js"></script>
+  <script src="./assets/evidence_kb.js"></script>
+  <script src="./assets/stack_solver.js"></script>
+  <script src="./assets/oss_app.js"></script>
+</body>
+</html>
