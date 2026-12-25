@@ -3119,22 +3119,23 @@
   const SYNERGY_RULES = [
     {
       id: "d3_to_k2",
-      name: "维生素 D3 → K2 定量协同",
-      severity: "high",
+      name: "高剂量维生素 D3 → K2 协同参考",
+      severity: "info",
       category: "synergy",
       triggerIds: ["d3"],
       partnerIds: ["k2"],
-      summary: "van Ballegooijen 等 2017 年综述探讨了 D3 与 K2 在钙代谢中的生理协同机制；营养搭配经验参考按每 5000 IU D3 配套约 100 mcg 维生素 K2（优选全反式 MK-7）。",
-      detail: "D3 促进骨钙素与 MGP 等蛋白生成，需依赖 K2 羧化激活；具体配套比例属营养搭配实践参考而非统一临床指南剂量。若正在服用华法林等维K拮抗抗凝药，则严禁自行添加 K2。",
+      summary: "日常 <= 2000 IU 常规剂量 D3 无需强制搭配 K2；当长期补充较高剂量（>= 4000 IU/日）时，营养搭配实践常参考按每 5000 IU D3 配套约 100 mcg 维生素 K2（优选全反式 MK-7）。",
+      detail: "van Ballegooijen 等 2017 年综述探讨了 D3 与 K2 在钙代谢中的生理协同机制，具体配套比例属营养搭配实践参考而非强制临床指南。若正在服用华法林等维K拮抗抗凝药，则严禁自行添加 K2。",
       check: {
         type: "ratio_min",
         triggerId: "d3",
-        minTrigger: 2000,
+        minTrigger: 4000,
         partnerId: "k2",
-        ratioPerTrigger: 0.02, // 营养搭配经验比例：每 5000 IU 配约 100 mcg（2000 IU 对应约 40 mcg 起）
+        ratioPerTrigger: 0.02, // 高剂量 D3 (>=4000 IU) 营养搭配参考：每 5000 IU 配约 100 mcg
         referenceTrigger: 5000,
         referencePartner: 100,
         tolerance: 0.8,
+        optionalNote: "日常 <=2000 IU 无需强制搭配",
         unit: "mcg"
       },
       citations: ["ballegooijen_2017_d3_k2", "holbrook_2005_warfarin"]
@@ -3142,7 +3143,7 @@
     {
       id: "d3_to_mag",
       name: "维生素 D3 → 有机元素镁辅因子协同",
-      severity: "high",
+      severity: "info",
       category: "synergy",
       triggerIds: ["d3"],
       partnerIds: ["mag"],
@@ -3163,7 +3164,7 @@
     {
       id: "zn_to_cu",
       name: "高锌（>20 mg）→ 铜平衡与 2 小时间隔",
-      severity: "high",
+      severity: "medium",
       category: "antagonism",
       triggerIds: ["zn"],
       partnerIds: ["cu"],
@@ -3403,18 +3404,19 @@
     {
       id: "caakg_to_calcium_ratio",
       name: "Ca-AKG → 附带元素钙计入与钙镁比提醒",
-      severity: "medium",
+      severity: "info",
       category: "ligand_credit",
       triggerIds: ["akg"],
       partnerIds: ["calcium", "mag"],
-      summary: "每 1000 mg Ca-AKG 约附带 180 mg 元素钙，应并入当日补充剂总钙；补充剂来源钙镁比建议控制在约 2:1 以内，并与左甲状腺素、喹诺酮/四环素类间隔 >=4 小时。",
-      detail: "AKG 钙盐的附带钙常被忽略；若同时服用钙片，需要合并核算，避免补充剂总钙偏高而镁不足。",
+      summary: "每 1000 mg Ca-AKG 约附带 180 mg 元素钙，应并入当日补充剂总钙；当补充剂总钙 >= 300 mg 时，建议钙镁比控制在约 2:1 以内，并与左甲状腺素、喹诺酮/四环素类间隔 >=4 小时。",
+      detail: "AKG 钙盐的附带钙常被忽略；若同时服用钙片或较高剂量 Ca-AKG，需要合并核算，避免补充剂总钙偏高而镁不足。",
       check: {
         type: "ligand_credit",
         triggerId: "akg",
         partnerId: "calcium",
         factor: 0.18,
         ratioPartnerId: "mag",
+        minRatioTrigger: 300,
         maxRatio: 2.0,
         unit: "mg"
       },
@@ -5412,7 +5414,7 @@
               ruleId: rule.id,
               severity: rule.severity,
               title: rule.name,
-              message: `当前 ${NUTRIENTS[c.triggerId].name} 为 ${tv} ${NUTRIENTS[c.triggerId].unit}，建议配套约 ${rec} ${c.unit} ${NUTRIENTS[c.partnerId].name}（当前 ${pv} ${c.unit}）${c.minGapHours ? `，且两者间隔至少 ${c.minGapHours} 小时` : ""}。`,
+              message: `当前 ${NUTRIENTS[c.triggerId].name} 为 ${tv} ${NUTRIENTS[c.triggerId].unit}，建议配套约 ${rec} ${c.unit} ${NUTRIENTS[c.partnerId].name}（当前 ${pv} ${c.unit}${c.optionalNote ? `；${c.optionalNote}` : ""}）${c.minGapHours ? `，且两者间隔至少 ${c.minGapHours} 小时` : ""}。`,
               recommendedAdd: { id: c.partnerId, amount: Math.max(0, Math.round((rec - pv) * 10) / 10), unit: c.unit },
               citations: rule.citations
             });
@@ -5523,7 +5525,8 @@
           if (c.ratioPartnerId) {
             const rp = Number(intake[c.ratioPartnerId] || 0);
             const totalP = pv + credit;
-            if (rp <= 0 || totalP / rp > c.maxRatio) {
+            const minRatioTrigger = Number(c.minRatioTrigger || 0);
+            if (totalP >= minRatioTrigger && (rp <= 0 || totalP / rp > c.maxRatio)) {
               severity = "medium";
               message += ` 补充剂来源钙镁比约 ${rp > 0 ? (Math.round((totalP / rp) * 10) / 10) + ":1" : "未配镁"}，建议控制在 ${c.maxRatio}:1 以内并适当补足有机镁。`;
             }
